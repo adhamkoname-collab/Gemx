@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GemX</title>
+<style>
+body{margin:0;text-align:center;color:#fff}
+h1{color:#5ee7df;margin:0}
+input,button{box-sizing:border-box;width:100%;padding:16px;margin:6px 0;border:0;border-radius:14px;font-size:18px;text-align:center}
+button{background:#5ee7df;color:#14213d;font-weight:bold;touch-action:manipulation}
+#cards button{width:23%;margin:1%}
+html body{min-height:100vh;padding:16px;background:linear-gradient(160deg,#1b2a52,#0b1020) fixed;font-family:Tahoma,sans-serif}
+body > div{max-width:400px;margin:auto}
+body h1{font-size:46px;letter-spacing:2px;text-shadow:0 0 18px #5ee7df;margin:10px}
+#home{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#home > p{grid-column:1/-1;margin:0;background:linear-gradient(135deg,#6a5cff,#00c2ba);border-radius:24px;padding:22px;font-size:18px}
+#points{display:block;font-size:56px;color:#ffe08a}
+body #home button{height:110px;margin:0;background:#1f2d52;color:#fff;border:1px solid #5ee7df55;border-radius:22px}
+body #home button[onclick*="shop"]{background:#ffd166;color:#1b2a52}
+body #home #logout{grid-column:1/-1;height:48px;background:transparent}
+body #home #invite button{height:56px}
+#play,#shop,#invite{background:#1f2d52;border-radius:24px;padding:18px}
+body button:active{transform:scale(.96)}
+body #google{margin-top:80px;background:#fff;color:#222}
+[hidden]{display:none!important}
+</style>
+<div dir="rtl">
+  <h1>GemX</h1>
+  <p id="msg"></p>
+  <button id="google" hidden>المتابعة باستخدام Google</button>
+  <div id="home" hidden>
+    <p>نقطك <b id="points">...</b></p>
+    <button onclick="quiz()">🧠 سؤال وجواب</button>
+    <button onclick="memory()">🃏 الذاكرة</button>
+    <button onclick="guess()">🔢 خمّن الرقم</button>
+    <button onclick="show('shop')">💎 اشحن جواهر</button>
+    <button id="bInvite">🎁 دعوة صديق</button>
+    <div id="invite" hidden style="grid-column:1/-1">
+      <div>كود الدعوة بتاعك</div>
+      <div id="myCode" style="font-size:42px;letter-spacing:8px;color:#ffd166;border:2px dashed #5ee7df;border-radius:16px;padding:10px;margin:10px 0">....</div>
+      <button id="copy">📋 انسخ الدعوة</button>
+      <p>دعوت <b id="count">0</b> من 10، وكسبت <b id="earned">0</b> نقطة</p>
+      <input id="code" maxlength="4" placeholder="كود صاحبك">
+      <button id="redeem">خد 5 نقط</button>
+      <p id="note"></p>
+    </div>
+    <button id="logout">تسجيل الخروج</button>
+  </div>
+  <div id="play" hidden>
+    <h3 id="title"></h3>
+    <div id="game"></div>
+    <button onclick="show('home')">رجوع</button>
+  </div>
+  <div id="shop" hidden>
+    <h3>عايز كام جوهرة؟</h3>
+    <button onclick="pick(100,100)">100 جوهرة = 100 نقطة</button>
+    <button onclick="pick(210,200)">210 جوهرة = 200 نقطة</button>
+    <button onclick="pick(530,500)">530 جوهرة = 500 نقطة</button>
+    <div id="idBox" hidden>
+      <p id="chosen"></p>
+      <input id="gameId" inputmode="numeric" placeholder="الـ ID بتاعك">
+      <button id="order">أكد الطلب</button>
+    </div>
+    <button onclick="show('home')">رجوع</button>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+let gems = 0;
+function show(page) {
+  ['google','home','play','shop'].forEach(id => $(id).hidden = id != page);
+  say('');
+}
+function pick(g, p) {
+  gems = g;
+  $('idBox').hidden = false;
+  $('chosen').textContent = g + ' جوهرة مقابل ' + p + ' نقطة';
+}
+function start(t) { $('title').textContent = t; $('game').innerHTML = ''; }
+function open_(t) { show('play'); start(t); }
+function add(text, click, box = $('game')) {
+  const b = document.createElement('button');
+  b.textContent = text; b.onclick = click; box.append(b); return b;
+}
+function end(win) { start(win ? 'كسبت 🎉' : 'حاول تاني'); if (win) reward(); }
+const mix = a => a.sort(() => Math.random() - 0.5);
+
+function quiz() {
+  const all = [['عاصمة مصر؟','القاهرة','أسوان'],['7 × 8 = ؟','56','54'],['أكبر كوكب؟','المشتري','المريخ'],['الأسبوع كام يوم؟','7','6'],['لغة شكل الصفحة؟','CSS','PNG'],['أطول نهر في أفريقيا؟','النيل','الكونغو'],['9 × 6 = ؟','54','56'],['عاصمة اليابان؟','طوكيو','بكين'],['الماء بيغلي عند كام؟','100','50'],['أقرب كوكب للشمس؟','عطارد','الزهرة'],['الساعة كام دقيقة؟','60','100'],['أكبر محيط؟','الهادي','الأطلسي']];
+  const q = mix(all).slice(0, 5);
+  let i = 0, score = 0;
+  open_('');
+  (function next() {
+    if (i == 5) return end(score >= 4);
+    const [text, right, wrong] = q[i++];
+    start(text);
+    mix([right, wrong]).forEach(a => add(a, () => { if (a == right) score++; next(); }));
+  })();
+}
+
+function memory() {
+  open_('طابق الكروت');
+  const box = document.createElement('div');
+  box.id = 'cards'; $('game').append(box);
+  let first, lock = false, done = 0;
+  mix(['🍎','🍌','🍇','🍉','🍎','🍌','🍇','🍉']).forEach(s => {
+    const b = add('؟', () => {
+      if (lock || b.textContent != '؟') return;
+      b.textContent = s;
+      if (!first) { first = b; return; }
+      const a = first; first = null;
+      if (a.textContent == s) { if (++done == 4) end(true); return; }
+      lock = true;
+      setTimeout(() => { a.textContent = b.textContent = '؟'; lock = false; }, 700);
+    }, box);
+  });
+}
+
+function guess() {
+  open_('خمّن رقم من 1 لـ 50');
+  const secret = Math.floor(Math.random() * 50) + 1;
+  let tries = 6;
+  const input = document.createElement('input');
+  input.type = 'number';
+  $('game').append(input);
+  add('خمّن', () => {
+    const n = Number(input.value);
+    if (n < 1 || n > 50) return say('اكتب رقم من 1 لـ 50');
+    if (n == secret) return end(true);
+    if (--tries == 0) return end(false);
+    say((n < secret ? 'أعلى ⬆️' : 'أقل ⬇️') + '، فاضلك ' + tries);
+    input.value = '';
+  });
+}
+</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+import { getFirestore, collection, doc, setDoc, updateDoc, onSnapshot, writeBatch, increment, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+const app = initializeApp({
+  apiKey: "AIzaSyAUd0gYdpmHBFC0bHq6MZupWlt3MkwEOXU",
+  authDomain: "gemx-52cdc.firebaseapp.com",
+  projectId: "gemx-52cdc",
+  appId: "1:124094838718:web:f35eda2b00b022e0026bef"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const me = () => doc(db, 'users', auth.currentUser.uid);
+const fail = e => say('خطأ: ' + e.code);
+let unsub, field;
+const games = { quiz: 'lastQuiz', memory: 'lastMemory', guess: 'lastGuess' };
+for (const name in games) {
+  const play = window[name];
+  window[name] = () => { field = games[name]; play(); };
+}
+$('google').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail);
+$('logout').onclick = () => { if (confirm('متأكد إنك عايز تسجل الخروج؟')) signOut(auth); };
+window.reward = () => updateDoc(me(), { points: increment(10), [field]: serverTimestamp() })
+  .then(() => say('+10 نقط ✅'))
+  .catch(e => say(e.code === 'permission-denied' ? 'أخدت نقط اللعبة دي، ارجع بعد 24 ساعة' : 'خطأ: ' + e.code));
+$('order').onclick = () => {
+  const gameId = $('gameId').value.trim();
+  if (!gameId) return say('اكتب الـ ID الأول');
+  const order = doc(collection(db, 'orders'));
+  const cost = gems == 100 ? 100 : gems == 210 ? 200 : 500;
+  const batch = writeBatch(db);
+  batch.update(me(), { points: increment(-cost), lastOrder: order.id });
+  batch.set(order, { uid: auth.currentUser.uid, gameId, gems, time: serverTimestamp() });
+  batch.commit().then(() => say('طلبك وصل ✅'))
+    .catch(e => say(e.code === 'permission-denied' ? 'النقط مش كفاية' : 'خطأ: ' + e.code));
+};
+onAuthStateChanged(auth, user => {
+  if (unsub) unsub();
+  show(user ? 'home' : 'google');
+  if (user) unsub = onSnapshot(me(), s => {
+    if (s.exists()) $('points').textContent = s.data().points;
+    else setDoc(me(), { points: 0 }).catch(fail);
+  }, fail);
+});
+</script>
+<script type="module">
+import { getApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+import { getFirestore, doc, getDoc, onSnapshot, writeBatch, increment } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+const auth = getAuth(getApp()), db = getFirestore(getApp());
+const LINK = 'https://adhamkoname-collab.github.io/gemx/';
+const fromLink = new URLSearchParams(location.search).get('ref');
+const key = () => 'used_' + auth.currentUser.uid;
+
+function note(t, ok) {
+  $('note').textContent = t;
+  $('note').style.color = ok ? '#5ee7df' : '#ff7b7b';
+}
+function lock(used) {
+  $('redeem').disabled = used;
+  $('redeem').textContent = used ? 'استخدمت كود دعوة ✅' : 'خد 5 نقط';
+}
+function used() {
+  try { localStorage.setItem(key(), '1'); } catch (e) {}
+  lock(true);
+}
+
+async function redeem(text) {
+  const code = text.trim().toUpperCase(), me = auth.currentUser.uid;
+  if (!/^[A-Z2-9]{4}$/.test(code)) return note('الكود غلط ❌');
+  $('redeem').disabled = true;
+  try {
+    const by = (await getDoc(doc(db, 'codes', code))).data()?.uid;
+    if (!by || by === me) { lock(false); return note('الكود غلط ❌'); }
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', me), { points: increment(5) });
+    batch.update(doc(db, 'users', by), { points: increment(5), invites: increment(1), lastInvite: me });
+    batch.set(doc(db, 'referrals', me), { by });
+    await batch.commit();
+    used();
+    note('الكود صح، أخدت 5 نقط ✅', true);
+  } catch (e) {
+    lock(false);
+    note('الكود مش هينفع على الحساب ده ❌');
+  }
+}
+
+$('redeem').onclick = () => redeem($('code').value);
+$('code').oninput = () => note('');
+$('bInvite').onclick = () => $('invite').hidden = !$('invite').hidden;
+$('copy').onclick = () => {
+  const c = $('myCode').textContent;
+  const t = document.createElement('textarea');
+  t.value = 'العب معايا على GemX: ' + LINK + '?ref=' + c + '\nكود الدعوة: ' + c;
+  document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+  say('اتنسخت ✅');
+};
+
+let stop, making = false, tried = false;
+async function makeCode(uid) {
+  making = true;
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let i = 0; i < 5; i++) {
+    const code = Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'codes', code), { uid });
+    batch.update(doc(db, 'users', uid), { code });
+    try { await batch.commit(); break; } catch (e) {}
+  }
+  making = false;
+}
+
+onAuthStateChanged(auth, user => {
+  if (stop) stop();
+  $('myCode').textContent = '....';
+  $('invite').hidden = true;
+  note('');
+  tried = false;
+  if (!user) return;
+  let was = false;
+  try { was = localStorage.getItem(key()) === '1'; } catch (e) {}
+  lock(was);
+  stop = onSnapshot(doc(db, 'users', user.uid), s => {
+    if (!s.exists()) return;
+    const d = s.data(), n = d.invites || 0;
+    $('count').textContent = n;
+    $('earned').textContent = n * 5;
+    if (fromLink && !tried && d.points === 0) { tried = true; redeem(fromLink); }
+    if (d.code) $('myCode').textContent = d.code;
+    else if (!making) makeCode(user.uid);
+  });
+});
+</script>
